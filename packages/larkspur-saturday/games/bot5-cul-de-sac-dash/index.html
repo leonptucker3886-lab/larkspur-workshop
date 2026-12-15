@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Cul-de-sac Dash - Larkspur Saturday</title>
+<style>
+html,body{margin:0;height:100%;background:#0E1426;color:#EFE3C6;font-family:Georgia,serif;overflow:hidden}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block;touch-action:none}
+#hud{position:fixed;top:calc(8px + env(safe-area-inset-top));padding-left:calc(12px + env(safe-area-inset-left))!important;padding-right:calc(12px + env(safe-area-inset-right))!important;align-items:center;left:0;right:0;display:flex;justify-content:space-between;padding:0 12px;font-size:15px;pointer-events:none}
+#mute{pointer-events:auto;background:#2B3F6B;color:#EFE3C6;border:1px solid #D4A64A;border-radius:6px;padding:4px 10px;font:inherit;min-width:44px;min-height:44px}
+#ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(14,20,38,.85);padding:20px}
+#ov h1{color:#D4A64A;margin:.2em 0;font-size:28px}#ov p{max-width:420px;line-height:1.4;margin:.4em 0}
+#ov button{margin-top:12px;background:#B5543A;color:#EFE3C6;border:0;border-radius:8px;padding:10px 22px;font:inherit;font-size:18px}
+footer{position:fixed;bottom:calc(4px + env(safe-area-inset-bottom));width:100%;text-align:center;font-size:11px;opacity:.7;pointer-events:none}
+</style></head><body>
+<div id="wrap"><canvas id="c"></canvas></div>
+<div id="hud"><span id="sc">Papers 0</span><span id="lp">Lap 1 of 3</span><button id="mute">Sound on</button></div>
+<div id="ov"><h1>Cul-de-sac Dash</h1><p>8:00 on Saturday. Ride your bike around Larkspur Court and get every paper onto a porch before the street wakes up.</p><p>Tap left or right of the bike, or use the arrow keys, to switch lanes. Grab papers, dodge cones, sprinklers and the Hendersons' cat.</p><button id="go">Ride</button></div>
+<footer>Part of the Larkspur Saturday Bundle</footer>
+<script>
+(function(){
+var c=document.getElementById('c'),x=c.getContext('2d'),W,H,dpr;
+function rs(){dpr=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*dpr;c.height=H*dpr;c.style.width=W+'px';c.style.height=H+'px';x.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',rs);rs();
+var AC=null,muted=false,gain;
+function au(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();gain=AC.createGain();gain.gain.value=.5;var cp=AC.createDynamicsCompressor();cp.threshold.value=-12;cp.ratio.value=8;gain.connect(cp);cp.connect(AC.destination)}catch(e){}}
+function beep(f,d,t){if(!AC||muted)return;var o=AC.createOscillator(),g=AC.createGain();o.type=t||'triangle';o.frequency.value=f;g.gain.setValueAtTime(.3,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(gain);o.start();o.stop(AC.currentTime+d)}
+document.getElementById('mute').onclick=function(){muted=!muted;this.textContent=muted?'Sound off':'Sound on'};
+var lane=1,items=[],score=0,lap=1,dist=0,speed=220,run=false,hits,combo,best=0,LAPLEN=1800,shake=0;try{best=+(localStorage.getItem('cdsd_best')||0)}catch(e){}
+function start(){au();try{if(AC&&AC.state!="running")AC.resume()}catch(e){}paused=false;lane=1;items=[];score=0;lap=1;dist=0;speed=220;hits=0;combo=0;run=true;document.getElementById('ov').style.display='none';last=performance.now();spawnT=0}
+document.getElementById('go').onclick=start;
+function mv(d){if(!run)return;lane=Math.max(0,Math.min(2,lane+d));beep(520,.05)}
+addEventListener('keydown',function(e){if(e.key=='ArrowLeft')mv(-1);if(e.key=='ArrowRight')mv(1)});
+c.addEventListener('pointerdown',function(e){mv(e.clientX<laneX(lane)?-1:1)});
+function laneX(l){var rw=Math.min(W*.8,360);return W/2-rw/3+l*rw/3}
+var spawnT=0,last=0,paused=false;var sbEl=document.createElement('div');sbEl.style.cssText='position:fixed;bottom:0;height:env(safe-area-inset-bottom);visibility:hidden';document.body.appendChild(sbEl);function SB(){return sbEl.offsetHeight||0}
+document.addEventListener('visibilitychange',function(){if(document.hidden&&run){paused=true}else if(!document.hidden&&paused){last=performance.now();setTimeout(function(){paused=false;try{AC&&AC.resume()}catch(e){}},600)}});
+function spawn(){var r=Math.random(),kinds=lap==1?['p','p','cone']:lap==2?['p','cone','spr','p']:['p','cone','spr','cat','p'];var k=kinds[Math.floor(r*kinds.length)];var l=Math.floor(Math.random()*3);items.push({k:k,l:l,y:-40,v:k=='cat'?(Math.random()<.5?-1:1):0,lx:laneX(l)})}
+function end(win){run=false;var s=score*10-hits*5;if(s>best){best=s;try{localStorage.setItem('cdsd_best',best)}catch(e){}}
+var o=document.getElementById('ov');o.style.display='flex';
+o.innerHTML=win?'<h1>Every porch, 8:14</h1><p>The last paper lands on Mrs. Ortega\'s mat just as her blinds go up. She waves. You coast home and park the bike under the larch.</p><p>Papers '+score+' - Bumps '+hits+' - Score '+s+' (best '+best+')</p><button id="go">Ride again</button>':'<h1>Flat tire</h1><p>Three bumps and the front tire sighs. Walk it home - the papers can wait a minute.</p><p>Papers '+score+' - Score '+s+' (best '+best+')</p><button id="go">Try again</button>';
+document.getElementById('go').onclick=start;beep(win?660:180,.4)}
+function blob(cx,cy,r,col){x.fillStyle=col;x.beginPath();for(var i=0;i<=12;i++){var a=i/12*6.283,rr=r*(1+Math.sin(i*2.7+cx)*.08);x.lineTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr)}x.fill()}
+function draw(){
+var rw=Math.min(W*.8,360);x.save();if(shake>0)x.translate((Math.random()-.5)*shake,0);
+x.fillStyle='#2B3F6B';x.fillRect(0,0,W,H);
+var off=dist%80;for(var y=-80+off;y<H;y+=80){blob(W/2-rw/2-30,y,26,'#3c5a3a');blob(W/2+rw/2+30,y+40,26,'#3c5a3a');x.fillStyle='#EFE3C6';x.fillRect(W/2-rw/2-58,y+20,18,14);x.fillRect(W/2+rw/2+40,y+60,18,14)}
+x.fillStyle='#4a4a52';x.fillRect(W/2-rw/2,0,rw,H);
+x.strokeStyle='#EFE3C6';x.globalAlpha=.5;x.setLineDash([18,22]);x.lineDashOffset=-dist;x.lineWidth=3;
+for(var i=1;i<3;i++){x.beginPath();x.moveTo(W/2-rw/2+i*rw/3,0);x.lineTo(W/2-rw/2+i*rw/3,H);x.stroke()}x.setLineDash([]);x.globalAlpha=1;
+items.forEach(function(it){var px=it.lx;if(it.k=='p'){x.fillStyle='#EFE3C6';x.fillRect(px-12,it.y-6,24,12);x.fillStyle='#B5543A';x.fillRect(px-2,it.y-6,4,12)}
+else if(it.k=='cone'){x.fillStyle='#D4A64A';x.beginPath();x.moveTo(px,it.y-16);x.lineTo(px+12,it.y+12);x.lineTo(px-12,it.y+12);x.fill()}
+else if(it.k=='spr'){x.fillStyle='rgba(160,200,230,.55)';x.beginPath();x.arc(px,it.y,22+Math.sin(dist/20)*4,0,6.28);x.fill()}
+else{blob(px,it.y,12,'#18181B');x.fillStyle='#D4A64A';x.fillRect(px-6,it.y-4,3,3);x.fillRect(px+3,it.y-4,3,3)}});
+var bx=laneX(lane),by=H*.78;x.strokeStyle='#0E1426';x.lineWidth=3;x.beginPath();x.arc(bx,by+18,9,0,6.28);x.stroke();x.beginPath();x.arc(bx,by-14,9,0,6.28);x.stroke();
+blob(bx,by,11,'#B5543A');blob(bx,by-16,7,'#EFE3C6');
+x.restore();
+var pr=(dist%LAPLEN)/LAPLEN;x.fillStyle='#D4A64A';x.fillRect(0,H-8-SB(),W*pr,4)}
+function tick(t){var dt=Math.min(.05,(t-last)/1000);last=t;
+if(run&&!paused){var k=H/640;dist+=speed*k*dt;speed+=dt*(4+lap*2);shake*=.85;spawnT-=dt;if(spawnT<=0){spawn();spawnT=Math.max(.35,1.05-lap*.18-Math.random()*.3)/Math.max(k,.4)}
+var nl=Math.floor(dist/LAPLEN)+1;if(nl>lap){lap=nl;if(lap>3){end(true)}else{beep(780,.2);beep(980,.3)}}
+var bx=laneX(lane),by=H*.78;
+items.forEach(function(it){it.y+=speed*k*dt;it.lx=laneX(it.l);if(it.k=='cat'){it.lx+=it.v*Math.sin(it.y/60)*30}
+if(!it.dead&&Math.abs(it.y-by)<22&&Math.abs(it.lx-bx)<26){it.dead=1;if(it.k=='p'){score++;combo++;beep(600+Math.min(combo,8)*60,.08)}else{hits++;combo=0;shake=10;beep(140,.25,'sawtooth');if(hits>=3)end(false)}}});
+items=items.filter(function(i){return !i.dead&&i.y<H+40});
+document.getElementById('sc').textContent='Papers '+score+(combo>2?' x'+combo:'');document.getElementById('lp').textContent='Lap '+Math.min(lap,3)+' of 3 - bumps '+hits+'/3'}
+draw();requestAnimationFrame(tick)}
+requestAnimationFrame(function(t){last=t;tick(t)});
+})();
+</script></body></html>
