@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Creek at First Light — Larkspur Saturday</title>
+<style>
+html,body{margin:0;height:100%;background:#1d2b36;color:#f4efe2;font-family:system-ui,sans-serif;overflow:hidden;touch-action:none}
+#wrap{position:fixed;inset:0;display:flex;flex-direction:column}
+canvas{flex:1;width:100%;display:block}
+#hud{position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;align-items:center;font-size:15px;pointer-events:none}
+#hud button{pointer-events:auto;background:#0006;color:#fff;border:1px solid #fff5;border-radius:8px;padding:6px 10px;font-size:14px}
+#vol{pointer-events:auto;width:70px}
+footer{text-align:center;font-size:11px;padding:4px;background:#0008}
+#ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0b1620cc;text-align:center;padding:20px}
+#ov button{font-size:20px;padding:12px 28px;border-radius:12px;border:0;background:#f2b84b;color:#222;margin-top:14px}
+</style></head><body><div id="wrap"><canvas id="c"></canvas>
+<div id="hud"><span id="sc">Shiny: 0</span><span><input id="vol" type="range" min="0" max="0.6" step="0.05" value="0.5" aria-label="Volume"> <button id="mute" aria-label="Mute">🔊</button></span></div>
+<div id="ov"><h2>Creek at First Light</h2><p>9:30 AM. Something big is under the footbridge.<br>Tap / Space to hop stone to stone. Grab shinies. Don't fall in.</p><button id="go">Start</button></div>
+<footer>Part of the Larkspur Saturday Bundle</footer></div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');let W,H;
+function rs(){W=c.width=c.clientWidth*devicePixelRatio;H=c.height=c.clientHeight*devicePixelRatio}addEventListener('resize',rs);rs();
+// ---- audio: one context, master gain + compressor (no clipping), unlocked on first gesture
+let A=null,M,muted=false,vol=.5,musT=null;
+function initAudio(){if(A){A.resume();return}A=new(window.AudioContext||window.webkitAudioContext)();
+const comp=A.createDynamicsCompressor();comp.threshold.value=-12;comp.ratio.value=6;M=A.createGain();M.gain.value=vol;M.connect(comp);comp.connect(A.destination);
+const b=A.createBuffer(1,1,22050),s=A.createBufferSource();s.buffer=b;s.connect(A.destination);s.start(0);startMusic()}
+function tone(f,d,type='sine',g=.2,t0=0,slide=0){if(!A)return;const t=A.currentTime+t0,o=A.createOscillator(),e=A.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+d);e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(g,t+.01);e.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(e);e.connect(M);o.start(t);o.stop(t+d+.02)}
+function noise(d,g,fq){if(!A)return;const n=A.createBuffer(1,A.sampleRate*d,A.sampleRate),dt=n.getChannelData(0);for(let i=0;i<dt.length;i++)dt[i]=Math.random()*2-1;const s=A.createBufferSource(),f=A.createBiquadFilter(),e=A.createGain();s.buffer=n;f.type='lowpass';f.frequency.value=fq;e.gain.setValueAtTime(g,A.currentTime);e.gain.exponentialRampToValueAtTime(.001,A.currentTime+d);s.connect(f);f.connect(e);e.connect(M);s.start()}
+const SFX={hop:()=>tone(330,.12,'triangle',.18,0,520),land:()=>noise(.08,.12,900),shiny:()=>{tone(880,.1,'sine',.15);tone(1320,.15,'sine',.12,.06)},splash:()=>{noise(.6,.35,1400);tone(200,.4,'sine',.15,0,60)},ui:()=>tone(660,.06,'square',.08),turtle:()=>{tone(110,.8,'sine',.2,0,90);noise(1.2,.1,300)}};
+// gentle pentatonic loop, scheduled seamlessly (no gap at loop point)
+const mel=[392,440,523,587,523,440,392,330],bass=[196,196,165,147];let step=0,nextT=0;
+function startMusic(){nextT=A.currentTime+.1;musT=setInterval(()=>{while(nextT<A.currentTime+.3){tone(mel[step%8],.5,'triangle',.05,nextT-A.currentTime);if(step%2==0)tone(bass[(step>>1)%4],.9,'sine',.06,nextT-A.currentTime);if(step%4==0)noise(.3,.015,600);step++;nextT+=.375}},50)}
+function setVol(){if(M)M.gain.setTargetAtTime(muted?0:vol,A.currentTime,.02);document.getElementById('mute').textContent=muted?'🔇':'🔊'}
+document.getElementById('mute').onclick=e=>{e.stopPropagation();muted=!muted;initAudio();setVol();if(!muted)SFX.ui()};
+document.getElementById('vol').oninput=e=>{vol=+e.target.value;setVol()};
+document.addEventListener('visibilitychange',()=>{if(A)document.hidden?A.suspend():A.resume()});
+// ---- game
+let st,cam,score,alive,stones,shinies,kid,best=+(localStorage.cafl||0),won;
+function reset(){score=0;alive=true;won=false;cam=0;stones=[{x:.1,w:.18}];let px=.1;for(let i=1;i<40;i++){px+=.22+Math.random()*.16;stones.push({x:px,w:.12+Math.random()*.08})}
+shinies=stones.slice(2).filter(()=>Math.random()<.5).map(s=>({x:s.x+s.w/2,got:false}));kid={x:.15,y:0,vy:0,on:true};document.getElementById('sc').textContent='Shiny: 0'}
+function hop(){if(!alive){if(st)return;}if(kid.on){kid.vy=-.022;kid.on=false;SFX.hop()}}
+function input(e){if(e.target.closest&&e.target.closest('#hud,#ov'))return;initAudio();hop()}
+c.addEventListener('pointerdown',input);addEventListener('keydown',e=>{if(e.code=='Space'){e.preventDefault();initAudio();if(document.getElementById('ov').style.display!='none')start();else hop()}});
+function start(){initAudio();SFX.ui();reset();document.getElementById('ov').style.display='none';st=true}
+document.getElementById('go').onclick=start;
+function end(msg){st=false;const o=document.getElementById('ov');best=Math.max(best,score);localStorage.cafl=best;o.innerHTML=`<h2>${msg}</h2><p>Shinies: ${score} · Best: ${best}</p><button id="go">Again</button>`;o.style.display='flex';document.getElementById('go').onclick=start}
+const sp=.0035;let last=0;
+function loop(t){requestAnimationFrame(loop);const u=Math.min(W,H),gy=H*.62;
+// sky / creek
+const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#f6c88a');g.addColorStop(.45,'#9cc4c9');g.addColorStop(.55,'#3f6e7a');g.addColorStop(1,'#1d3a44');x.fillStyle=g;x.fillRect(0,0,W,H);
+x.fillStyle='#ffffff22';for(let i=0;i<6;i++)x.fillRect(((i*W/3-cam*W*.3)%W+W)%W,gy+H*.08+i*8,W*.2,3);
+if(st&&alive){cam+=sp;kid.x+=sp;kid.vy+=.0011;kid.y+=kid.vy;if(kid.y>=0&&kid.vy>0){const s=stones.find(s=>kid.x>=s.x-.01&&kid.x<=s.x+s.w+.01);if(s&&kid.y<.03){kid.y=0;kid.vy=0;if(!kid.on)SFX.land();kid.on=true}else if(kid.y>.03){alive=false;SFX.splash();setTimeout(()=>end('Splash! Back to the bank.'),700)}}
+else if(kid.on){const s=stones.find(s=>kid.x>=s.x-.01&&kid.x<=s.x+s.w+.01);if(!s){kid.on=false}}
+shinies.forEach(s=>{if(!s.got&&Math.abs(s.x-kid.x)<.04&&kid.y>-.12){s.got=true;score++;SFX.shiny();document.getElementById('sc').textContent='Shiny: '+score}});
+if(kid.x>stones[stones.length-1].x+.05&&!won){won=true;alive=false;SFX.turtle();setTimeout(()=>end('The monster is an old snapping turtle. You leave it be.'),1200)}}
+const X=v=>(v-cam)*u*1.6;
+stones.forEach(s=>{x.fillStyle='#7b7468';x.beginPath();x.ellipse(X(s.x+s.w/2),gy,s.w*u*.8,u*.03,0,0,7);x.fill()});
+x.fillStyle='#ffd84a';shinies.forEach(s=>{if(!s.got){x.beginPath();x.arc(X(s.x),gy-u*.08,u*.015,0,7);x.fill()}});
+x.fillStyle='#5c4a3a';x.fillRect(X(stones[stones.length-1].x+.1),gy-u*.25,u*.6,u*.04);
+x.fillStyle='#e8603c';x.beginPath();x.arc(X(kid.x),gy-u*.06+kid.y*u*3,u*.035,0,7);x.fill()}
+reset();requestAnimationFrame(loop);
+</script></body></html>
