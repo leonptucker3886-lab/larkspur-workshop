@@ -1,11 +1,11 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Creaky Stair Sneak (7:15)</title>
-<style>html,body{margin:0;height:100%;background:#1b2238;color:#f4ecd8;font:16px system-ui,sans-serif;overflow:hidden}
+<style>html,body{margin:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;height:100%;background:#1b2238;color:#f4ecd8;font:16px system-ui,sans-serif;overflow:hidden}
 canvas{display:block;width:100vw;height:100vh;touch-action:none}
 #ui{position:fixed;left:0;right:0;bottom:0;display:flex;gap:12px;justify-content:center;padding:12px calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left))}
 button{min-width:96px;min-height:56px;font:600 18px system-ui;border:0;border-radius:14px;background:#f2b84b;color:#1b2238;touch-action:manipulation}
 #mute{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));min-width:48px;min-height:48px;background:#2b3f6b;color:#f4ecd8}
 #msg{position:fixed;top:calc(64px + env(safe-area-inset-top));left:0;right:0;text-align:center;padding:0 16px;font-size:18px;text-shadow:0 2px 4px #000}</style></head><body>
-<canvas id="c"></canvas><div id="msg"></div><button id="mute" aria-label="Mute">🔊</button>
+<canvas id="c"></canvas><div id="msg"></div><button id="mute" aria-label="Mute">Sound on</button>
 <div id="ui"><button id="step">Step</button><button id="skip">Skip stair</button></div>
 <script>
 "use strict";
@@ -13,11 +13,11 @@ const S={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.pars
 const c=document.getElementById('c'),x=c.getContext('2d'),msg=document.getElementById('msg');
 let W,H,dpr;function rs(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*dpr;c.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',rs);rs();
 let ac=null,muted=S.get('b4mute',false),master;
-function unlock(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=muted?0:0.7;master.connect(ac.destination)}catch(e){}}if(ac&&ac.state==='suspended')ac.resume()}
+function unlock(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=muted?0:0.5;const cp=ac.createDynamicsCompressor();master.connect(cp);cp.connect(ac.destination);if(0);0}catch(e){}}if(ac&&ac.state==='suspended')ac.resume()}
 function beep(f,d,t='sine',v=.3){if(!ac||muted)return;const o=ac.createOscillator(),g=ac.createGain();o.type=t;o.frequency.value=f;g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g);g.connect(master);o.start();o.stop(ac.currentTime+d)}
-const mb=document.getElementById('mute');function mu(){mb.textContent=muted?'🔇':'🔊';if(master)master.gain.value=muted?0:.7}mu();
+const mb=document.getElementById('mute');function mu(){mb.textContent=muted?'Sound off':'Sound on';if(master)master.gain.value=muted?0:.5}mu();
 mb.addEventListener('pointerdown',e=>{e.stopPropagation();unlock();muted=!muted;S.set('b4mute',muted);mu()});
-document.addEventListener('visibilitychange',()=>{if(!ac)return;document.hidden?ac.suspend():ac.resume()});
+document.addEventListener('visibilitychange',()=>{if(!ac)return;document.hidden?ac.suspend():ac.resume()});addEventListener('blur',()=>{if(ac)ac.suspend()});
 const N=12,CREAK=2;// third stair from top (index 2 from top)
 let st,best=S.get('b4best',null);
 function reset(){st={phase:'up',pos:N,noise:0,snore:0,t:0,steps:0,end:0,wake:0};msg.textContent='"No going upstairs before Mom\'s coffee." Step when Mom snores. Pickle is listening.'}
@@ -48,7 +48,7 @@ function draw(){x.fillStyle='#1b2238';x.fillRect(0,0,W,H);
  const wy=top+Math.min(st.pos,N-0.5)*sh;x.fillStyle=st.phase==='out'||st.phase==='end'?'transparent':'#e2604a';x.beginPath();x.arc(W/2,wy-10,Math.max(8,sh*.4),0,7);x.fill();
  x.fillStyle='#c9a46a';x.fillRect(sx-50,bot-20,36,20);x.fillStyle='#f4ecd8';x.font='12px system-ui';x.fillText('Pickle',sx-52,bot+12);
  x.fillStyle='#2b3f6b';x.fillRect(16,top,14,bot-top);x.fillStyle=st.noise>70?'#e2604a':'#f2b84b';const nh=(bot-top)*Math.min(1,st.noise/100);x.fillRect(16,bot-nh,14,nh);
- x.fillStyle='#f4ecd8';x.font='14px system-ui';x.fillText(snoring()?'Mom: zzz…':'Mom: (quiet)',40,top-8);
+ x.fillStyle='#f4ecd8';x.font='14px system-ui';x.fillText(snoring()?'Mom snores: zzz…':'Mom: (quiet, wait)',40,top-8);x.fillStyle=snoring()?'#7fb069':'#e2604a';x.beginPath();x.arc(W-28,top-14,9,0,7);x.fill();x.fillStyle='#f4ecd8';
  if(best!=null)x.fillText('Best: '+best+' steps',40,top-28)}
 requestAnimationFrame(loop);
 </script></body></html>
