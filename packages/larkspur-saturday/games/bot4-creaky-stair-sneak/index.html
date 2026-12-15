@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Creaky Stair Sneak (7:15)</title>
+<style>html,body{margin:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;height:100%;background:#1b2238;color:#f4ecd8;font:16px system-ui,sans-serif;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh;touch-action:none}
+#ui{position:fixed;left:0;right:0;bottom:0;display:flex;gap:12px;justify-content:center;padding:12px calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left))}
+button{min-width:96px;min-height:56px;font:600 18px system-ui;border:0;border-radius:14px;background:#f2b84b;color:#1b2238;touch-action:manipulation}
+#mute{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));min-width:48px;min-height:48px;background:#2b3f6b;color:#f4ecd8}
+#msg{position:fixed;top:calc(64px + env(safe-area-inset-top));left:0;right:0;text-align:center;padding:0 16px;font-size:18px;text-shadow:0 2px 4px #000}</style></head><body>
+<canvas id="c"></canvas><div id="msg"></div><button id="mute" aria-label="Mute">Sound on</button>
+<div id="ui"><button id="step">Step</button><button id="skip">Skip stair</button></div>
+<script>
+"use strict";
+const S={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const c=document.getElementById('c'),x=c.getContext('2d'),msg=document.getElementById('msg');
+let W,H,dpr;function rs(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*dpr;c.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',rs);rs();
+let ac=null,muted=S.get('b4mute',false),master;
+function unlock(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=muted?0:0.5;const cp=ac.createDynamicsCompressor();master.connect(cp);cp.connect(ac.destination);mkSnore()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume()}
+function mkSnore(){try{const b=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const n=ac.createBufferSource();n.buffer=b;n.loop=true;const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=220;snG=ac.createGain();snG.gain.value=0;n.connect(lp);lp.connect(snG);snG.connect(master);n.start()}catch(e){}}
+let snG=null;
+function beep(f,d,t='sine',v=.3){if(!ac||muted)return;const o=ac.createOscillator(),g=ac.createGain();o.type=t;o.frequency.value=f;g.gain.setValueAtTime(0,ac.currentTime);g.gain.linearRampToValueAtTime(v,ac.currentTime+.005);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g);g.connect(master);o.start();o.stop(ac.currentTime+d)}
+const mb=document.getElementById('mute');function mu(){mb.textContent=muted?'Sound off':'Sound on';mb.setAttribute('aria-label',muted?'Sound off, tap to turn on':'Sound on, tap to mute');if(master)master.gain.value=muted?0:.5}mu();
+mb.addEventListener('pointerdown',e=>{e.stopPropagation();unlock();muted=!muted;S.set('b4mute',muted);mu()});
+document.addEventListener('visibilitychange',()=>{if(!ac)return;document.hidden?ac.suspend():ac.resume()});addEventListener('blur',()=>{if(ac)ac.suspend()});addEventListener('focus',()=>{if(ac&&!muted)ac.resume()});addEventListener('pageshow',()=>{if(ac&&!muted)ac.resume()});
+const N=12,CREAK=2;// third stair from top (index 2 from top)
+let st,best=S.get('b4best',null);
+function reset(){st={phase:'up',pos:N,noise:0,snore:0,t:0,steps:0,end:0,wake:0,shake:0,ring:0,thump:0};msg.textContent='Wren: "I just need to know what\'s in the closet." Step while Mom snores. Pickle is listening.'}
+reset();
+function snoring(){return Math.sin(st.t*2.2)>0.2}
+function act(skip){unlock();if(st.phase==='end'){reset();return}if(st.phase==='out')return;
+ const dir=st.phase==='up'?-1:1;let n=st.pos+dir*(skip?2:1);
+ const crossesCreak=(!skip&&n===CREAK)||(skip&&(n===CREAK||st.pos+dir===CREAK)&&n!==CREAK);
+ if(st.phase==='up'){if(n===CREAK&&!skip){st.noise+=40;st.shake=.4;beep(110,.4,'sawtooth');msg.textContent='CREEEAK! Pickle\'s ears go up.'}
+  else{if(!snoring()){st.noise+=skip?18:12;beep(220,.12,'triangle')}else{beep(520,.06);st.thump=.3}msg.textContent=skip?'Big quiet stretch.':''}
+  st.pos=Math.max(0,n);st.steps++;if(st.pos===0){st.phase='boxes';st.t2=0;msg.textContent='The hidden boxes. "MOVING – KITCHEN." Oh.';beep(330,.8,'sine',.2)}}
+ else if(st.phase==='down'){st.pos=Math.min(N,n);st.steps++;
+  if(st.pos===CREAK||(skip&&st.pos-1===CREAK)){st.pos=CREAK;st.shake=.5;beep(110,.6,'sawtooth');msg.textContent='Wren steps on the third stair. On purpose. Let it creak.'}else beep(440,.06);
+  if(st.pos>=N){st.phase='out';st.t3=0}}
+ if(st.noise>=100&&st.phase==='up'){st.wake++;st.noise=0;st.pos=N;st.ring=.6;msg.textContent='Pickle barks. Mom, sleepy: "Wren\u2026?" Wren freezes, then tiptoes back down.';beep(180,.3,'square',.2)}}
+document.getElementById('step').addEventListener('pointerdown',e=>{e.preventDefault();act(false)});
+document.getElementById('skip').addEventListener('pointerdown',e=>{e.preventDefault();act(true)});
+c.addEventListener('pointerdown',e=>{e.preventDefault();if(st.phase==='end')act(false)});
+let last=performance.now();
+function loop(now){let dt=Math.min(.1,(now-last)/1000);last=now;if(!document.hidden)upd(dt);draw();requestAnimationFrame(loop)}
+function upd(dt){st.t+=dt;st.shake=Math.max(0,st.shake-dt);st.ring=Math.max(0,st.ring-dt);st.thump=Math.max(0,st.thump-dt);if(snG&&ac)snG.gain.setTargetAtTime(!muted&&st.phase==='up'&&snoring()?.12:0,ac.currentTime,.15);st.noise=Math.max(0,st.noise-dt*6);
+ if(st.phase==='boxes'){st.t2+=dt;if(st.t2>2.5){st.phase='down';msg.textContent='Now back down. Quiet doesn\'t matter as much anymore.'}}
+ if(st.phase==='out'){st.t3+=dt;if(st.t3>.1&&st.t3<1)msg.textContent='Wren slips out the front door.';
+  if(st.t3>1.5)msg.textContent='"Okay, item one. We\'re behind."';if(st.t3>3.5){msg.textContent='"Wait for me!" — Theo (tap to replay)';st.phase='end';[392,494,587].forEach((f,i)=>setTimeout(()=>beep(f,.35,'sine',.2),i*140));if(best==null||st.steps<best){best=st.steps;S.set('b4best',best);setTimeout(()=>beep(880,.5,'sine',.15),520);msg.textContent+=' New best!'}}}}
+function draw(){x.fillStyle='#1b2238';x.fillRect(0,0,W,H);
+ const top=Math.max(110,H*.18),bot=H-110,sh=(bot-top)/N,sw=Math.min(W*.6,320),sx=(W-sw)/2;
+ const lg=x.createRadialGradient(W/2,top,10,W/2,top,sw);lg.addColorStop(0,'rgba(255,200,120,.35)');lg.addColorStop(1,'rgba(255,200,120,0)');x.fillStyle=lg;x.fillRect(0,0,W,H);
+ x.fillStyle='#2a2440';x.fillRect(sx+sw-36,top-60,30,60);x.fillStyle='#f2b84b';x.fillRect(sx+sw-36,top-60,6,60);x.fillStyle='#f4ecd8';x.font='11px system-ui';x.fillText('Theo',sx+sw-38,top-64);
+ for(let i=0;i<N;i++){const y=top+i*sh,j=i===CREAK&&st.shake>0?Math.sin(st.t*80)*3:0,lx=sx+i*4+j,lw=sw-i*8;x.fillStyle=i===CREAK?(st.shake>0?'#c07a4c':'#8a5a3c'):(i%2?'#5c4a3a':'#6b5644');x.fillRect(lx,y,lw,sh-2);x.fillStyle='rgba(255,230,190,.25)';x.fillRect(lx,y,lw,3);x.fillStyle='rgba(0,0,0,.3)';x.fillRect(lx,y+sh*.6,lw,sh*.4-2)}
+ x.strokeStyle='#3a2c22';x.lineWidth=4;x.beginPath();x.moveTo(sx+sw+4,top-30);x.lineTo(sx+sw-N*4+4,bot-30);x.stroke();
+ if(st.phase!=='out'&&st.phase!=='end'){const wy=top+Math.min(st.pos,N-0.5)*sh,r=Math.max(7,sh*.3);x.fillStyle='#e2604a';x.fillRect(W/2-r*.7,wy-r*2.2,r*1.4,r*2);x.fillStyle='#f1c9a0';x.beginPath();x.arc(W/2,wy-r*2.8,r*.75,0,7);x.fill();x.fillStyle='#5a3424';x.beginPath();x.arc(W/2,wy-r*3.1,r*.75,Math.PI,0);x.fill()}
+ const px=sx-40,py=bot-14,ear=Math.min(1,st.noise/100)*8;x.fillStyle='#c9a46a';x.beginPath();x.ellipse(px,py,22,11,0,0,7);x.fill();x.beginPath();x.arc(px+18,py-6,8,0,7);x.fill();x.fillStyle='#8a6a3a';x.fillRect(px+13,py-14-ear,4,6+ear);x.fillRect(px+20,py-14-ear,4,6+ear);x.save();x.translate(px-20,py);x.rotate(st.thump>0?Math.sin(st.t*30)*.6:0);x.fillRect(-10,-2,10,4);x.restore();
+ if(st.ring>0){x.strokeStyle='rgba(242,184,75,'+st.ring+')';x.lineWidth=3;x.beginPath();x.arc(px+18,py-6,40*(1-st.ring)+10,0,7);x.stroke()}
+ if(snoring()){x.fillStyle='rgba(244,236,216,.8)';x.font='16px system-ui';const zp=(st.t%1.5)/1.5;x.fillText('z',W-40+zp*10,top-24-zp*24)}
+ x.fillStyle='#2b3f6b';x.fillRect(16,top,14,bot-top);x.fillStyle=st.noise>70?'#e2604a':'#f2b84b';const nh=(bot-top)*Math.min(1,st.noise/100);x.fillRect(16,bot-nh,14,nh);
+ x.fillStyle='#f4ecd8';x.font='14px system-ui';x.fillText(snoring()?'Mom snores: zzz…':'Mom: (quiet, wait)',40,top-8);x.fillStyle=snoring()?'#7fb069':'#e2604a';x.beginPath();x.arc(W-28,top-14,9,0,7);x.fill();x.fillStyle='#f4ecd8';
+ if(best!=null)x.fillText('Best: '+best+' steps',40,top-28)}
+requestAnimationFrame(loop);
+</script></body></html>
