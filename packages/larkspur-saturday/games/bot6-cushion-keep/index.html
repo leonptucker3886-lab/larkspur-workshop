@@ -1,0 +1,23 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cushion Keep</title>
+<style>html,body{margin:0;height:100%;background:#2b2140;color:#fff;font:16px system-ui;overflow:hidden;touch-action:none}canvas{display:block;width:100vw;height:100vh}#m{position:fixed;top:8px;right:8px;padding:8px 12px;background:#0006;border:0;color:#fff;border-radius:8px}</style></head>
+<body><canvas id="c"></canvas><button id="m">Sound: on</button><script>
+// Cushion Keep, 6:30 AM. Pip (7) defends a sofa-cushion fort from Biscuit the beagle until the cartoons start.
+const c=document.getElementById('c'),x=c.getContext('2d');let W,H;function rs(){W=c.width=innerWidth;H=c.height=innerHeight}onresize=rs;rs();
+let snd=true,ac;m.onclick=()=>{snd=!snd;m.textContent='Sound: '+(snd?'on':'off')};
+function beep(f){if(!snd)return;ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.15;g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.2);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.2)}
+const lines=["Pip: Nobody gets in before cartoons. Not even you, Biscuit.","Biscuit wants the cushion that smells like toast.","Pip: Mum said the fort comes down at seven. So it has to be perfect till then."];
+let t=0,wall=5,score=0,dogs=[],state='intro',li=0,clock=0;
+function tap(px,py){if(state!='play'){if(state=='intro'&&li<lines.length-1){li++;return}state='play';wall=5;score=0;dogs=[];clock=0;return}
+for(const d of dogs)if(Math.hypot(d.x-px,d.y-py)<50){d.dead=1;score++;beep(660)}}
+c.onpointerdown=e=>tap(e.clientX,e.clientY);
+function loop(){t++;x.fillStyle='#2b2140';x.fillRect(0,0,W,H);const cx=W/2,cy=H/2;
+x.fillStyle='#c46a4a';for(let i=0;i<wall;i++)x.fillRect(cx-60+i*24,cy-20,22,40);x.fillStyle='#ffd';x.beginPath();x.arc(cx,cy-36,12,0,7);x.fill();
+if(state=='play'){clock++;if(t%Math.max(25,70-score)==0){const a=Math.random()*6.28,r=Math.max(W,H)/2;dogs.push({x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r})}
+for(const d of dogs){const dx=cx-d.x,dy=cy-d.y,l=Math.hypot(dx,dy);d.x+=dx/l*1.6;d.y+=dy/l*1.6;if(l<40&&!d.dead){d.dead=1;wall--;beep(180)}
+x.fillStyle='#b8864b';x.beginPath();x.arc(d.x,d.y,18,0,7);x.fill();x.fillStyle='#000';x.fillText('Biscuit',d.x-22,d.y-24)}
+dogs=dogs.filter(d=>!d.dead);const mins=Math.floor(clock/120);x.fillStyle='#fff';x.font='18px system-ui';x.fillText('6:'+String(30+mins).padStart(2,'0')+' AM   Fended off: '+score,12,28);
+if(wall<=0){state='lose'}if(mins>=30){state='win'}}
+else{x.fillStyle='#fff';x.font='18px system-ui';x.textAlign='center';const msg=state=='intro'?lines[li]:state=='win'?'7:00! Cartoons are on. Pip lets Biscuit in for the toast cushion.':'Biscuit got the toast cushion. Pip laughs anyway. Tap to rebuild.';
+wrap(msg,cx,H*0.78,W-40);x.fillText('(tap)',cx,H*0.9);x.textAlign='left'}requestAnimationFrame(loop)}
+function wrap(s,X,Y,mw){let w=s.split(' '),l='',y=Y;for(const k of w){if(x.measureText(l+k).width>mw){x.fillText(l,X,y);l='';y+=22}l+=k+' '}x.fillText(l,X,y)}
+loop();</script></body></html>
