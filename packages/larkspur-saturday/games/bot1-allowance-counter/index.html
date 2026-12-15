@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Allowance Counter - Larkspur Saturday</title>
+<style>
+html,body{margin:0;height:100%;background:#2b2140;overflow:hidden;font-family:system-ui,sans-serif;color:#fff8e7;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{display:block;width:100vw;height:100vh;touch-action:none}
+#hud{position:fixed;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:center;font-size:15px;pointer-events:none}
+#hud button{pointer-events:auto;min-width:44px;min-height:44px;border:0;border-radius:10px;background:#463a63;color:#fff8e7;font-size:16px}
+#ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+#card{background:#fff8e7;color:#2b2140;border-radius:16px;padding:20px;max-width:320px;text-align:center}
+#card button{min-height:44px;min-width:120px;border:0;border-radius:12px;background:#e8813a;color:#fff;font-size:18px;margin-top:10px}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="info"></span><span><button id="mu" aria-label="mute">snd</button> <button id="pa" aria-label="pause">||</button></span></div>
+<div id="ov"><div id="card"></div></div>
+<script>
+"use strict";
+const C=document.getElementById('c'),X=C.getContext('2d'),info=document.getElementById('info'),ov=document.getElementById('ov'),card=document.getElementById('card');
+let W,H,DPR;function rs(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;C.width=W*DPR;C.height=H*DPR;X.setTransform(DPR,0,0,DPR,0,0);draw()}
+// coins in cents: target is Saturday's allowance owed to Mia; tap coins into the jar to make exact change
+const COINS=[{v:1,n:'1c',r:.9,c:'#c8794a'},{v:5,n:'5c',r:1.05,c:'#b9bcc4'},{v:10,n:'10c',r:.85,c:'#d6d8de'},{v:25,n:'25c',r:1.2,c:'#e3e5ea'},{v:100,n:'$1',r:1.35,c:'#e6c25a'}];
+let st='menu',round=0,target=0,jar=0,taps=0,time=0,score=0,best=0,last=0,shake=0,pops=[];
+try{best=+localStorage.getItem('ac_best')||0}catch(e){}
+let AC,G,muted=false;function au(){if(AC)return;try{AC=new AudioContext();const k=AC.createDynamicsCompressor();G=AC.createGain();G.gain.value=.5;G.connect(k);k.connect(AC.destination)}catch(e){}}
+function tone(f,d,t){if(!AC||muted)return;const o=AC.createOscillator(),g=AC.createGain();o.type=t||'triangle';o.frequency.value=f;g.gain.setValueAtTime(.3,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(G);o.start();o.stop(AC.currentTime+d)}
+function newRound(){round++;const lo=[37,64,88,115,142,176,199,233][Math.min(7,round-1)];target=lo+Math.floor(Math.random()*20);jar=0;taps=0}
+function start(){au();round=0;score=0;time=60;newRound();st='play';ov.style.display='none';last=performance.now();requestAnimationFrame(loop)}
+function menu(){card.innerHTML='<b>Allowance Counter</b><p>Saturday, 9:00. Dad is short on time and Mia is owed her allowance. Tap coins to make the <b>exact</b> amount in as few coins as you can. Overpay and the jar spills.</p><p>Best: '+best+'</p><button id="go">Start</button>';ov.style.display='flex';document.getElementById('go').onclick=start}
+function end(){st='end';if(score>best){best=score;try{localStorage.setItem('ac_best',best)}catch(e){}}card.innerHTML='<b>Time\'s up</b><p>'+(score>0?'Mia counts it twice, then grins: "All there."':'Mia sighs. "Next Saturday, then."')+'</p><p>Score '+score+' · rounds '+(round-1)+' · best '+best+'</p><button id="go">Again</button>';ov.style.display='flex';document.getElementById('go').onclick=start}
+function minCoins(n){let k=0;for(const v of[100,25,10,5,1]){k+=Math.floor(n/v);n%=v}return k}
+function slots(){const p=W>H,n=COINS.length,u=Math.min(W/(p?n+1:3.4),H*.16);return COINS.map((c,i)=>{const col=p?i:i%3,row=p?0:Math.floor(i/3);const x=p?W*(i+1)/(n+1):W*((row?col+1:col+.5)/(row?3:3))+(row?-W/6+W/6:0);return{c,x:p?x:(row?W*(col*2+1)/4:W*(col+.5)/3),y:p?H*.82:H*(.70+row*.14),r:u*.38*c.r}})}
+function tap(e){if(st!=='play')return;const b=C.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;for(const s of slots()){if(Math.hypot(x-s.x,y-s.y)<Math.max(26,s.r+8)){jar+=s.c.v;taps++;pops.push({x:s.x,y:s.y,t:0,c:s.c});tone(400+s.c.v*3,.12);if(jar===target){const m=minCoins(target),pts=Math.max(1,10-(taps-m)*2);score+=pts;time+=3;tone(880,.25);newRound()}else if(jar>target){shake=.3;tone(120,.3,'sawtooth');time-=4;jar=0;taps=0}draw();return}}}
+C.addEventListener('pointerdown',tap);
+document.getElementById('pa').onclick=()=>{if(st==='play'){st='pause';card.innerHTML='<b>Paused</b><br><button id="go">Resume</button>';ov.style.display='flex';document.getElementById('go').onclick=()=>{st='play';ov.style.display='none';last=performance.now();requestAnimationFrame(loop)}}};
+document.getElementById('mu').onclick=()=>{muted=!muted;document.getElementById('mu').textContent=muted?'off':'snd'};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(st==='play')document.getElementById('pa').onclick();if(AC)AC.suspend()}else if(AC)AC.resume()});
+function loop(t){if(st!=='play')return;const dt=Math.min(.05,(t-last)/1000);last=t;time-=dt;shake=Math.max(0,shake-dt);pops=pops.filter(p=>(p.t+=dt)<.4);if(time<=0){time=0;draw();end();return}draw();requestAnimationFrame(loop)}
+function draw(){if(!W)return;X.save();if(shake)X.translate((Math.random()-.5)*8,0);X.fillStyle='#2b2140';X.fillRect(0,0,W,H);
+// kitchen table
+X.fillStyle='#8a5a3c';X.fillRect(0,H*.6,W,H*.4);X.fillStyle='#6e4630';X.fillRect(0,H*.6,W,6);
+// jar
+const jx=W/2,jy=H*.38,jw=Math.min(W*.3,140),jh=jw*1.1;X.fillStyle='rgba(190,230,255,.25)';X.strokeStyle='#cfe9ff';X.lineWidth=3;X.beginPath();X.roundRect(jx-jw/2,jy-jh/2,jw,jh,18);X.fill();X.stroke();
+const f=target?Math.min(1,jar/target):0;X.fillStyle='#e6c25a';X.fillRect(jx-jw/2+6,jy+jh/2-6-(jh-12)*f,jw-12,(jh-12)*f);
+X.fillStyle='#fff8e7';X.textAlign='center';X.font='bold '+Math.round(Math.min(W,H)*.06)+'px system-ui';X.fillText('$'+(jar/100).toFixed(2)+' / $'+(target/100).toFixed(2),jx,jy-jh/2-14);
+for(const s of slots()){X.fillStyle='rgba(0,0,0,.3)';X.beginPath();X.arc(s.x+2,s.y+3,s.r,0,7);X.fill();X.fillStyle=s.c.c;X.beginPath();X.arc(s.x,s.y,s.r,0,7);X.fill();X.strokeStyle='#2b2140';X.lineWidth=2;X.stroke();X.fillStyle='#2b2140';X.font='bold '+Math.round(s.r*.6)+'px system-ui';X.fillText(s.c.n,s.x,s.y+s.r*.22)}
+for(const p of pops){X.globalAlpha=1-p.t/.4;X.fillStyle=p.c.c;X.beginPath();X.arc(p.x+(jx-p.x)*p.t/.4,p.y+(jy-p.y)*p.t/.4,10,0,7);X.fill()}X.globalAlpha=1;X.restore();
+info.textContent=Math.ceil(time)+'s · '+score+' pts · best '+best}
+addEventListener('resize',rs);rs();menu();
+</script></body></html>
