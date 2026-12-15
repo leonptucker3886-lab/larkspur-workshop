@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Creek at First Light — Larkspur Saturday</title>
 <style>
 html,body{margin:0;height:100%;background:#1d2b36;color:#f4efe2;font-family:system-ui,sans-serif;overflow:hidden;touch-action:none}
@@ -12,14 +12,14 @@ footer{text-align:center;font-size:11px;padding:4px;background:#0008}
 #ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0b1620cc;text-align:center;padding:20px}
 #ov button{font-size:20px;padding:12px 28px;border-radius:12px;border:0;background:#f2b84b;color:#222;margin-top:14px}
 </style></head><body><div id="wrap"><canvas id="c"></canvas>
-<div id="hud"><span id="sc">Shiny: 0</span><span><input id="vol" type="range" min="0" max="1" step="0.05" value="0.7" aria-label="Volume"> <button id="mute" aria-label="Mute">🔊</button></span></div>
+<div id="hud"><span id="sc">Shiny: 0</span><span><input id="vol" type="range" min="0" max="0.6" step="0.05" value="0.5" aria-label="Volume"> <button id="mute" aria-label="Mute">🔊</button></span></div>
 <div id="ov"><h2>Creek at First Light</h2><p>9:30 AM. Something big is under the footbridge.<br>Tap / Space to hop stone to stone. Grab shinies. Don't fall in.</p><button id="go">Start</button></div>
 <footer>Part of the Larkspur Saturday Bundle</footer></div>
 <script>
 const c=document.getElementById('c'),x=c.getContext('2d');let W,H;
 function rs(){W=c.width=c.clientWidth*devicePixelRatio;H=c.height=c.clientHeight*devicePixelRatio}addEventListener('resize',rs);rs();
 // ---- audio: one context, master gain + compressor (no clipping), unlocked on first gesture
-let A=null,M,muted=false,vol=.7,musT=null;
+let A=null,M,muted=false,vol=.5,musT=null;
 function initAudio(){if(A){A.resume();return}A=new(window.AudioContext||window.webkitAudioContext)();
 const comp=A.createDynamicsCompressor();comp.threshold.value=-12;comp.ratio.value=6;M=A.createGain();M.gain.value=vol;M.connect(comp);comp.connect(A.destination);
 const b=A.createBuffer(1,1,22050),s=A.createBufferSource();s.buffer=b;s.connect(A.destination);s.start(0);startMusic()}
